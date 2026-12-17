@@ -1,0 +1,97 @@
+/*
+ *  Created on: 25 NOV 2026
+ *      Author: GRUPO 5_2026
+ *      GUZMÁN CARDOSO MELANI
+ *      SANCHEZ LUCIANA NATALÍ
+ *      CAMPBELL SAMUEL
+ *      PALACIOS FRANCO
+ */
+#include "main.h"
+#include "Driver_GPIO.h"
+#include <stddef.h> // Para NULL
+
+/**
+  * @brief  Inicializa una instancia de actuador o LED.
+  */
+void Actuador_Inicializar(Actuador_t *dev, void *port, uint16_t pin,
+                          gpio_write_fn writeFn, uint8_t estadoInicial,
+                          uint8_t activoAlto) {
+
+    dev->port = port;
+    dev->pin = pin;
+    dev->write = writeFn;
+    dev->estadoActual = estadoInicial;
+    dev->activoAlto = activoAlto;
+
+    // Traducción de estado lógico → nivel físico
+    uint8_t nivelFisico = activoAlto ? estadoInicial : !estadoInicial;
+
+    if (dev->write != NULL) {
+        dev->write(dev->port, dev->pin, nivelFisico);
+    }
+}
+
+/**
+  * @brief  Activa la salida del actuador (estado lógico 1).
+  */
+void Actuador_On(Actuador_t *dev) {
+    if (dev->write != NULL) {
+        uint8_t nivelFisico = dev->activoAlto ? 1 : 0;
+        dev->write(dev->port, dev->pin, nivelFisico);
+        dev->estadoActual = 1;
+    }
+}
+
+/**
+  * @brief  Desactiva la salida del actuador (estado lógico 0).
+  */
+void Actuador_Off(Actuador_t *dev) {
+    if (dev->write != NULL) {
+        uint8_t nivelFisico = dev->activoAlto ? 0 : 1;
+        dev->write(dev->port, dev->pin, nivelFisico);
+        dev->estadoActual = 0;
+    }
+}
+
+/**
+  * @brief  Conmuta el estado lógico del actuador y actualiza la salida física.
+  */
+void Actuador_Toggle(Actuador_t *dev) {
+    if (dev->write != NULL) {
+
+        // Cambiar estado lógico
+        dev->estadoActual = !dev->estadoActual;
+
+        // Traducir a nivel físico
+        uint8_t nivelFisico = dev->activoAlto ?
+                              dev->estadoActual :
+                              !dev->estadoActual;
+
+        dev->write(dev->port, dev->pin, nivelFisico);
+    }
+}
+
+void Actuador_Set(Actuador_t *dev, uint8_t estado)
+{
+    if (estado)
+        Actuador_On(dev);
+    else
+        Actuador_Off(dev);
+}
+
+void Actuador_UpdateLed(Actuador_t *act, Actuador_t *led)
+{
+    if (act->estadoActual)
+        Actuador_On(led);
+    else
+        Actuador_Off(led);
+}
+
+
+void Actuador_UpdateTimer(Actuador_t *dev, delay_t *timer, uint32_t duracionMs)
+{
+    if (dev->estadoActual)
+        Delay_Escribir(timer, duracionMs);
+    else
+        Delay_Reset(timer);
+}

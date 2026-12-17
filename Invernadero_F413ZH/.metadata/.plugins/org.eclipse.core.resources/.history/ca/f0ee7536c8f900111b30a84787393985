@@ -1,0 +1,61 @@
+/*
+ * DriverDelay.h
+ *
+ *  Created on: 25 NOV 2026
+ *      Author: GRUPO 5_2026
+ *      GUZMÁN CARDOSO MELANI
+ *      SANCHEZ LUCIANA NATALÍ
+ *      CAMPBELL SAMUEL
+ *      PALACIOS FRANCO
+ */
+
+#ifndef DRIVER_DELAY_H_
+#define DRIVER_DELAY_H_
+
+#include <stdint.h>
+#include <stdbool.h>
+
+typedef uint32_t tick_t;
+typedef bool bool_t;
+
+/**
+  * @brief  Tipo de función callback para leer el contador de ticks en milisegundos.
+  * @retval tick_t: valor actual del contador de tiempo del sistema
+  */
+typedef tick_t (*tick_get_fn)(void);
+
+/**
+  * @brief  Descriptor de temporizador no bloqueante para la Máquina de Estados.
+  */
+typedef struct {
+    tick_t startTime;   /* Marca de tiempo inicial (ticks) del intervalo activo */
+    tick_t duration;    /* Duración configurada del retardo en milisegundos */
+    bool_t running;     /* Indica si el temporizador se encuentra en cuenta activa */
+    tick_get_fn getTick;/* Función callback provista por la capa de infraestructura */
+} delay_t;
+
+/**
+  * @brief  Inicializa la estructura del temporizador no bloqueante.
+  * @param  delay: puntero a la instancia delay_t
+  * @param  duration: duración del retardo en milisegundos
+  * @param  tickFn: función callback para obtener los ticks actuales
+  * @retval None
+  */
+void Delay_Inicializar(delay_t *delay, tick_t duration, tick_get_fn tickFn);
+
+/**
+  * @brief  Evalúa de forma no bloqueante si se cumplió el tiempo configurado.
+  * @param  delay: puntero a la instancia delay_t
+  * @retval bool_t: true al cumplirse la duración; false mientras transcurre o inicia
+  */
+bool_t Delay_Leer(delay_t *delay);
+
+/**
+  * @brief  Actualiza la duración del temporizador y reinicia su estado de conteo.
+  * @param  delay: puntero a la instancia delay_t
+  * @param  duration: nueva duración en milisegundos
+  * @retval None
+  */
+void Delay_Escribir(delay_t *delay, tick_t duration);
+
+#endif /* DRIVER_DELAY_H_ */

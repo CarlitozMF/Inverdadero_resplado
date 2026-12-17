@@ -1,0 +1,63 @@
+/*
+ *  Created on: 25 NOV 2026
+ *      Author: GRUPO 5_2026
+ *      GUZMÁN CARDOSO MELANI
+ *      SANCHEZ LUCIANA NATALÍ
+ *      CAMPBELL SAMUEL
+ *      PALACIOS FRANCO
+ */
+
+#ifndef DRIVER_GPIO_H_
+#define DRIVER_GPIO_H_
+
+#include "Driver_Delay.h"
+#include <stdint.h>
+#include <stdbool.h> // Para true/false
+
+/* --- Estados lógicos del actuador --- */
+#define ACTUADOR_APAGADO      0U
+#define ACTUADOR_ENCENDIDO    1U
+
+/* --- Polaridad de activación del hardware --- */
+#define ACTIVO_BAJO           0U   /* Se activa con nivel 0 (ej.: módulo de relés) */
+#define ACTIVO_ALTO           1U   /* Se activa con nivel 1 (ej.: LEDs de la Nucleo) */
+
+/* --- 1. Definición de Tipos de Función (Abstracción) --- */
+// Definimos cómo debe ser la función que escriba en el hardware.
+// port: Puntero genérico al puerto (GPIOB, GPIOA, etc.)
+// pin: Número de pin
+// estado: 1 (Set) o 0 (Reset)
+typedef void (*gpio_write_fn)(void *port, uint16_t pin, uint8_t estado);
+
+/* --- 2. Estructura del Objeto (Salida Digital) --- */
+typedef struct {
+    void *port;
+    uint16_t pin;
+    gpio_write_fn write;
+    uint8_t estadoActual;
+    uint8_t activoAlto;   // ← NECESARIO
+} Actuador_t;
+
+/* --- 3. Prototipos de Funciones --- */
+
+// Inicializa el objeto
+void Actuador_Inicializar(Actuador_t *dev, void *port, uint16_t pin,
+                          gpio_write_fn writeFn, uint8_t estadoInicial,
+                          uint8_t activoAlto);
+
+// Enciende la salida
+void Actuador_On(Actuador_t *dev);
+
+// Apaga la salida
+void Actuador_Off(Actuador_t *dev);
+
+// Invierte el estado (Toggle)
+void Actuador_Toggle(Actuador_t *dev);
+
+
+void Actuador_Set(Actuador_t *dev, uint8_t estado);
+
+void Actuador_UpdateLed(Actuador_t *act, Actuador_t *led);
+
+void Actuador_UpdateTimer(Actuador_t *dev, delay_t *timer, uint32_t duracionMs);
+#endif /* DRIVERGPIO_H_ */

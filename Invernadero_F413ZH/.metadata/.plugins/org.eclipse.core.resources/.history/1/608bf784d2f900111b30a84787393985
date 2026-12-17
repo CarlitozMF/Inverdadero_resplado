@@ -1,0 +1,72 @@
+/*
+ *  Created on: 25 NOV 2026
+ *      Author: GRUPO 5_2026
+ *      GUZMÁN CARDOSO MELANI
+ *      SANCHEZ LUCIANA NATALÍ
+ *      CAMPBELL SAMUEL
+ *      PALACIOS FRANCO
+ */
+#include "Driver_Bluetooth.h"
+#include <string.h>
+#include <stddef.h>
+
+/**
+  * @brief  Asocia los callbacks UART de infraestructura y notifica estado listo.
+  * @param  bt: puntero a la instancia Bluetooth_t
+  * @param  writeFn: función de transmisión UART
+  * @param  readFn: función de recepción UART
+  * @retval None
+  */
+
+// NULL actúa como un "freno de seguridad": si el puntero no es válido,
+// la función sale limpiamente en lugar de romper el sistema.
+
+void Bluetooth_Inicializar(Bluetooth_t *bt, uart_write_fn writeFn, uart_read_fn readFn)
+{
+  if (bt == NULL)
+  {
+    return;
+  }
+
+  bt->write = writeFn;
+  bt->read = readFn;
+
+  if (bt->write != NULL)
+  {
+    Bluetooth_Enviar(bt, "Bluetooth Iniciado(LISTO)\n");
+  }
+}
+
+/**
+  * @brief  Envía una cadena de texto completa a través del callback UART asignado.
+  * @param  bt: puntero a la instancia Bluetooth_t
+  * @param  mensaje: cadena terminada en '\0' a transmitir
+  * @retval None
+  */
+void Bluetooth_Enviar(Bluetooth_t *bt, char *mensaje)
+{
+  if (bt != NULL && bt->write != NULL && mensaje != NULL)
+  {
+    bt->write((uint8_t *)mensaje, (uint16_t)strlen(mensaje));
+  }
+}
+
+/**
+  * @brief  Lee un byte por UART de forma no bloqueante para la etapa Bluetooth.
+  * @param  bt: puntero a la instancia Bluetooth_t
+  * @retval uint8_t: byte leído o 0 si no se recibió ningún carácter
+  */
+uint8_t Bluetooth_Leer(Bluetooth_t *bt)
+{
+  uint8_t dato = 0;
+
+  if (bt != NULL && bt->read != NULL)
+  {
+    if (bt->read(&dato, 1) == true)
+    {
+      return dato;
+    }
+  }
+
+  return 0;
+}

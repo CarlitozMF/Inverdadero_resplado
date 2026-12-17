@@ -1,0 +1,163 @@
+/*
+ * Infraestructura.c
+ *
+ *  Created on: 25 NOV 2026
+ *      Author: GRUPO 5_2026
+ *      GUZMÁN CARDOSO MELANI
+ *      SANCHEZ LUCIANA NATALÍ
+ *      CAMPBELL SAMUEL
+ *      PALACIOS FRANCO
+ */
+
+
+#include "Infraestructura.h"
+#include "main.h"
+#include <stddef.h>
+
+/* Handles de periféricos instanciados en main.c */
+extern I2C_HandleTypeDef hi2c1;
+extern ADC_HandleTypeDef hadc1;
+extern UART_HandleTypeDef huart5;
+
+/* Timeouts de operación HAL en milisegundos */
+#define INFRA_I2C_TIMEOUT_MS      100
+#define INFRA_UART_TX_TIMEOUT_MS  100
+#define INFRA_UART_RX_TIMEOUT_MS  1
+#define INFRA_ADC_TIMEOUT_MS      50
+
+/* --- Implementación I2C1 --- */
+
+/**
+  * @brief  Transmite datos a un esclavo I2C (LCD 16x2 o SHT30) mediante HAL.
+  * @param  addr: dirección I2C del esclavo desplazada a la izquierda
+  * @param  data: puntero al buffer de bytes a enviar
+  * @param  len: cantidad de bytes a transmitir
+  * @retval bool: true si HAL_I2C_Master_Transmit retorna HAL_OK, false en otro caso
+  */
+bool Infra_I2C_Write(uint8_t addr, uint8_t *data, uint16_t len)
+{
+  if (data == NULL || len == 0)
+  {
+    return false;
+  }
+
+  return (HAL_I2C_Master_Transmit(&hi2c1, addr, data, len, INFRA_I2C_TIMEOUT_MS) == HAL_OK);
+}
+
+/**
+  * @brief  Lee bytes desde un esclavo I2C (sensor SHT30) mediante HAL.
+  * @param  addr: dirección I2C del esclavo desplazada a la izquierda
+  * @param  data: puntero al buffer de recepción
+  * @param  len: cantidad de bytes a leer
+  * @retval bool: true si HAL_I2C_Master_Receive retorna HAL_OK, false en otro caso
+  */
+bool Infra_I2C_Read(uint8_t addr, uint8_t *data, uint16_t len)
+{
+  if (data == NULL || len == 0)
+  {
+    return false;
+  }
+
+  return (HAL_I2C_Master_Receive(&hi2c1, addr, data, len, INFRA_I2C_TIMEOUT_MS) == HAL_OK);
+}
+
+/* --- Implementación UART5 (Bluetooth) --- */
+
+/**
+  * @brief  Envía una trama o cadena de bytes por UART5 hacia el módulo Bluetooth.
+  * @param  data: puntero al buffer a transmitir
+  * @param  len: longitud en bytes del mensaje
+  * @retval None
+  */
+void Infra_UART_Write(uint8_t *data, uint16_t len)
+{
+  if (data == NULL || len == 0)
+  {
+    return;
+  }
+
+  HAL_UART_Transmit(&huart5, data, len, INFRA_UART_TX_TIMEOUT_MS);
+}
+
+/**
+  * @brief  Intenta recibir bytes por UART5 con timeout corto (1 ms) sin bloquear la MEF.
+  * @param  data: puntero al buffer de recepción
+  * @param  len: cantidad de bytes a leer
+  * @retval bool: true si se recibió dato dentro del timeout, false si no hubo recepción
+  */
+bool Infra_UART_Read(uint8_t *data, uint16_t len)
+{
+  if (data == NULL || len == 0)
+  {
+    return false;
+  }
+
+  return (HAL_UART_Receive(&huart5, data, len, INFRA_UART_RX_TIMEOUT_MS) == HAL_OK);
+}
+
+/* --- Implementación ADC1 (humedad de suelo) --- */
+
+/**
+  * @brief  Ejecuta una conversión ADC1 en modo polling y devuelve el valor de 12 bits.
+  * @retval uint16_t: cuenta digitalizada (0 a 4095), o 0 si ocurre error de conversión
+  */
+uint16_t Infra_ADC_Read(void)
+{
+  uint16_t muestra = 0;
+
+  if (HAL_ADC_Start(&hadc1) != HAL_OK)
+  {
+    return 0;
+  }
+
+  if (HAL_ADC_PollForConversion(&hadc1, INFRA_ADC_TIMEOUT_MS) == HAL_OK)
+  {
+    muestra = (uint16_t)HAL_ADC_GetValue(&hadc1);
+  }
+
+  HAL_ADC_Stop(&hadc1);
+  return muestra;
+}
+
+/* --- Implementación GPIO (actuadores y LEDs) --- */
+
+/**
+  * @brief  Escribe el estado lógico (1/0) sobre un pin GPIO mediante STM32 HAL.
+  * @param  port: puntero genérico al puerto GPIO (GPIO_TypeDef *)
+  * @param  pin: máscara del pin a modificar
+  * @param  estado: 1 para nivel alto (GPIO_PIN_SET), 0 para nivel bajo (GPIO_PIN_RESET)
+  * @retval None
+  */
+void Infra_GPIO_Write(void *port, uint16_t pin, uint8_t estado)
+{
+  GPIO_PinState estadoPin;
+
+  if (port == NULL)
+  {
+    return;
+  }
+
+  estadoPin = (estado != 0) ? GPIO_PIN_SET : GPIO_PIN_RESET;
+  HAL_GPIO_WritePin((GPIO_TypeDef *)port, pin, estadoPin);
+}
+
+/* --- Implementación de temporización --- */
+
+/**
+  * @brief  Retardo bloqueante en milisegundos basado en SysTick (HAL_Delay).
+  * @param  ms: duración del retardo en milisegundos
+  * @retval None
+  */
+void Infra_Delay(uint32_t ms)
+{
+  HAL_Delay(ms);
+}
+
+/**
+  * @brief  Devuelve el contador actual de milisegundos del sistema (HAL_GetTick).
+  * @retval uint32_t: ticks transcurridos desde el inicio del firmware
+  */
+uint32_t Infra_GetTick(void)
+{
+  return HAL_GetTick();
+}

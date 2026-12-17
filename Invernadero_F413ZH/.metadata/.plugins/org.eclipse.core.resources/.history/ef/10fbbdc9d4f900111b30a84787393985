@@ -1,0 +1,36 @@
+/*
+ * Infraestructura.h
+ *
+ *  Created on: 25 NOV 2026
+ *      Author: GRUPO 5_2026
+ *      GUZMÁN CARDOSO MELANI
+ *      SANCHEZ LUCIANA NATALÍ
+ *      CAMPBELL SAMUEL
+ *      PALACIOS FRANCO
+ */
+
+#ifndef INFRAESTRUCTURA_H_
+#define INFRAESTRUCTURA_H_
+
+#include <stdint.h>
+#include <stdbool.h>
+
+/* --- Interfaz I2C (display LCD 16x2 y sensor ambiental SHT30) --- */
+bool Infra_I2C_Write(uint8_t addr, uint8_t *data, uint16_t len);
+bool Infra_I2C_Read(uint8_t addr, uint8_t *data, uint16_t len);
+
+/* --- Interfaz UART (módulo Bluetooth para telemetría y comandos) --- */
+void Infra_UART_Write(uint8_t *data, uint16_t len);
+bool Infra_UART_Read(uint8_t *data, uint16_t len);
+
+/* --- Interfaz GPIO (actuadores de potencia y LEDs de estado) --- */
+void Infra_GPIO_Write(void *port, uint16_t pin, uint8_t estado);
+
+/* --- Temporización del sistema (SysTick / HAL_GetTick) --- */
+void Infra_Delay(uint32_t ms);
+uint32_t Infra_GetTick(void);
+
+/* --- Adquisición analógica (ADC1 para sensor de humedad de suelo) --- */
+uint16_t Infra_ADC_Read(void);
+
+#endif /* INFRAESTRUCTURA_H_ */

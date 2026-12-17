@@ -1,0 +1,186 @@
+/*
+ * DriverLCD.c
+ *
+ *  Created on: 25 NOV 2026
+ *      Author: GRUPO 5_2026
+ *      GUZMÁN CARDOSO MELANI
+ *      SANCHEZ LUCIANA NATALÍ
+ *      CAMPBELL SAMUEL
+ *      PALACIOS FRANCO
+ */
+
+#include "Driver_LCD.h"
+#include <stddef.h>
+
+/* Máscaras de control para interfaz I2C de 4 bits (RS, RW, EN, retroiluminación) */
+#define LCD_PIN_RS          0x01  /* Selección de registro: 0 = comando, 1 = dato */
+#define LCD_PIN_RW          0x02  /* Lectura/escritura: 0 = escritura */
+#define LCD_PIN_EN          0x04  /* Pulso de habilitación (Enable) */
+#define LCD_PIN_BACKLIGHT   0x08  /* Retroiluminación activa */
+
+/* Direcciones DDRAM de inicio de línea para display 16x2 */
+#define LCD_ROW0_ADDR       0x80
+#define LCD_ROW1_ADDR       0xC0
+#define LCD_MAX_COLS        16
+
+/**
+  * @brief  Envía un byte dividido en dos nibbles (alto y bajo) con pulso EN.
+  * @param  lcd: puntero a la instancia LCD_t
+  * @param  data: byte de comando o carácter ASCII
+  * @param  flags: bits de control (LCD_PIN_RS, LCD_PIN_BACKLIGHT)
+  * @retval None
+  */
+static void LCD_EnviarByte(LCD_t *lcd, uint8_t data, uint8_t flags)
+{
+  uint8_t nibbleAlto;
+  uint8_t nibbleBajo;
+  uint8_t trama[4];
+
+  if (lcd == NULL || lcd->write == NULL)
+  {
+    return;
+  }
+
+  nibbleAlto = (uint8_t)(data & 0xF0);
+  nibbleBajo = (uint8_t)((data << 4) & 0xF0);
+
+  trama[0] = (uint8_t)(nibbleAlto | flags | LCD_PIN_BACKLIGHT | LCD_PIN_EN);
+  trama[1] = (uint8_t)(nibbleAlto | flags | LCD_PIN_BACKLIGHT);
+  trama[2] = (uint8_t)(nibbleBajo | flags | LCD_PIN_BACKLIGHT | LCD_PIN_EN);
+  trama[3] = (uint8_t)(nibbleBajo | flags | LCD_PIN_BACKLIGHT);
+
+  lcd->write(lcd->address, trama, 4);
+}
+
+/**
+  * @brief  Envía un byte de comando de control al controlador HD44780 (RS = 0).
+  * @param  lcd: puntero a la instancia LCD_t
+  * @param  cmd: código de comando del display
+  * @retval None
+  */
+static void LCD_EnviarComando(LCD_t *lcd, uint8_t cmd)
+{
+  LCD_EnviarByte(lcd, cmd, 0x00);
+}
+
+/**
+  * @brief  Envía un carácter ASCII a la posición actual del cursor (RS = 1).
+  * @param  lcd: puntero a la instancia LCD_t
+  * @param  caracter: código ASCII a visualizar
+  * @retval None
+  */
+static void LCD_EnviarCaracter(LCD_t *lcd, uint8_t caracter)
+{
+  LCD_EnviarByte(lcd, caracter, LCD_PIN_RS);
+}
+
+/**
+  * @brief  Configura la instancia LCD_t y ejecuta la inicialización en modo 4 bits.
+  * @param  lcd: puntero a la instancia LCD_t
+  * @param  addr: dirección I2C del módulo LCD
+  * @param  writeFn: función callback de escritura I2C
+  * @param  delayFn: función callback de retardo en milisegundos
+  * @retval None
+  */
+void LCD_Inicializar(LCD_t *lcd, uint8_t addr, lcd_write_fn writeFn, lcd_delay_fn delayFn)
+{
+  if (lcd == NULL)
+  {
+    return;
+  }
+
+  lcd->address = addr;
+  lcd->write = writeFn;
+  lcd->delay = delayFn;
+
+  if (lcd->delay == NULL || lcd->write == NULL)
+  {
+    return;
+  }
+
+  /* Secuencia de sincronización y configuración en bus de 4 bits (HD44780) */
+  lcd->delay(50);
+  LCD_EnviarComando(lcd, 0x30);
+  lcd->delay(5);
+  LCD_EnviarComando(lcd, 0x30);
+  lcd->delay(1);
+  LCD_EnviarComando(lcd, 0x30);
+  lcd->delay(10);
+  LCD_EnviarComando(lcd, 0x20);
+  lcd->delay(10);
+
+  LCD_EnviarComando(lcd, 0x28); /* Interfaz 4 bits, 2 filas, matriz 5x8 */
+  lcd->delay(1);
+  LCD_EnviarComando(lcd, 0x08); /* Display apagado durante configuración */
+  lcd->delay(1);
+  LCD_EnviarComando(lcd, 0x01); /* Limpieza de pantalla y retorno de cursor */
+  lcd->delay(2);
+  LCD_EnviarComando(lcd, 0x06); /* Incremento automático de cursor sin desplazamiento */
+  lcd->delay(1);
+  LCD_EnviarComando(lcd, 0x0C); /* Display encendido, cursor y parpadeo desactivados */
+}
+
+/**
+  * @brief  Imprime una cadena de texto terminada en '\0' desde la posición del cursor.
+  * @param  lcd: puntero a la instancia LCD_t
+  * @param  str: puntero a la cadena de caracteres
+  * @retval None
+  */
+void LCD_EnviarCadena(LCD_t *lcd, char *str)
+{
+  if (lcd == NULL || str == NULL)
+  {
+    return;
+  }
+
+  while (*str != '\0')
+  {
+    LCD_EnviarCaracter(lcd, (uint8_t)(*str));
+    str++;
+  }
+}
+
+/**
+  * @brief  Posiciona el cursor en la fila (0 o 1) y columna (0 a 15) indicadas.
+  * @param  lcd: puntero a la instancia LCD_t
+  * @param  row: índice de fila (0 o 1)
+  * @param  col: índice de columna (0 a 15)
+  * @retval None
+  */
+void LCD_Apuntar(LCD_t *lcd, uint8_t row, uint8_t col)
+{
+  uint8_t direccionDdram;
+
+  if (lcd == NULL)
+  {
+    return;
+  }
+
+  if (col >= LCD_MAX_COLS)
+  {
+    col = LCD_MAX_COLS - 1;
+  }
+
+  direccionDdram = (row == 0) ? LCD_ROW0_ADDR : LCD_ROW1_ADDR;
+  direccionDdram = (uint8_t)(direccionDdram + col);
+  LCD_EnviarComando(lcd, direccionDdram);
+}
+
+/**
+  * @brief  Borra los caracteres del display y posiciona el cursor en (0, 0).
+  * @param  lcd: puntero a la instancia LCD_t
+  * @retval None
+  */
+void LCD_Limpiar(LCD_t *lcd)
+{
+  if (lcd == NULL)
+  {
+    return;
+  }
+
+  LCD_EnviarComando(lcd, 0x01U);
+  if (lcd->delay != NULL)
+  {
+    lcd->delay(2);
+  }
+}

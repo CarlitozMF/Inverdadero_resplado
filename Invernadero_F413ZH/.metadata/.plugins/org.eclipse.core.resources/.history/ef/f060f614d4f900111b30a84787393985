@@ -1,0 +1,55 @@
+/*
+ *  Created on: 25 NOV 2026
+ *      Author: GRUPO 5_2026
+ *      GUZMÁN CARDOSO MELANI
+ *      SANCHEZ LUCIANA NATALÍ
+ *      CAMPBELL SAMUEL
+ *      PALACIOS FRANCO
+ */
+
+#ifndef DRIVER_SENSORSUELO_H_
+#define DRIVER_SENSORSUELO_H_
+
+#include <stdint.h>
+
+/**
+  * @brief  Tipo de función callback para adquirir el valor crudo del ADC.
+  * @retval uint16_t: conversión digitalizada del canal ADC (rango 0 a 4095 en 12 bits)
+  */
+typedef uint16_t (*sensor_read_fn)(void);
+
+/**
+  * @brief  Descriptor de instancia para el sensor de humedad de sustrato/suelo.
+  */
+typedef struct {
+    uint16_t val_seco;      /* Valor ADC de calibración en condición seca (0 % humedad) */
+    uint16_t val_mojado;    /* Valor ADC de calibración en condición húmeda (100 % humedad) */
+    uint8_t humedadSuelo;   /* Último porcentaje calculado de humedad de suelo (0 a 100 %) */
+    sensor_read_fn read;    /* Función callback de lectura ADC hacia la infraestructura */
+} SensorHumedad_t;
+
+/**
+  * @brief  Inicializa la estructura del sensor de suelo y sus valores de calibración.
+  * @param  sensor: puntero a la instancia SensorHumedad_t
+  * @param  seco: valor ADC calibrado para sustrato seco
+  * @param  mojado: valor ADC calibrado para sustrato mojado
+  * @param  readFn: función callback de lectura analógica
+  * @retval None
+  */
+void SensorHumedad_Inicializar(SensorHumedad_t *sensor, uint16_t seco, uint16_t mojado, sensor_read_fn readFn);
+
+/**
+  * @brief  Obtiene el valor crudo digitalizado del ADC mediante el callback asignado.
+  * @param  sensor: puntero a la instancia SensorHumedad_t
+  * @retval uint16_t: lectura cruda del ADC, o 0 si el puntero o callback es nulo
+  */
+uint16_t SensorHumedad_LeerValorMedido(SensorHumedad_t *sensor);
+
+/**
+  * @brief  Calcula y actualiza el porcentaje de humedad de suelo (0 a 100 %) por mapeo lineal.
+  * @param  sensor: puntero a la instancia SensorHumedad_t
+  * @retval uint8_t: porcentaje de humedad calculado (0 a 100 %)
+  */
+uint8_t SensorHumedad_LeerPorcentaje(SensorHumedad_t *sensor);
+
+#endif /* DRIVER_SENSORSUELO_H_ */

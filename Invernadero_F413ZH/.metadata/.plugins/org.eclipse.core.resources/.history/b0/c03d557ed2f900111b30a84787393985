@@ -1,0 +1,66 @@
+/*
+ * DriverBluetooth2.h
+ *
+ *  Created on: 25 NOV 2026
+ *      Author: GRUPO 5_2026
+ *      GUZMÁN CARDOSO MELANI
+ *      SANCHEZ LUCIANA NATALÍ
+ *      CAMPBELL SAMUEL
+ *      PALACIOS FRANCO
+ */
+
+#ifndef DRIVER_BLUETOOTH_H
+#define DRIVER_BLUETOOTH_H
+
+#include <stdint.h>
+#include <stdbool.h> /* Para usar bool, true, false */
+
+/**
+  * @brief  Tipo de función callback para transmisión de bytes por interfaz UART.
+  * @param  data: puntero al buffer de datos a transmitir
+  * @param  len: cantidad de bytes a transmitir
+  * @retval None
+  */
+typedef void (*uart_write_fn)(uint8_t *data, uint16_t len);
+
+/**
+  * @brief  Tipo de función callback no bloqueante para recepción por UART.
+  * @param  data: puntero al buffer donde se almacena el byte o dato recibido
+  * @param  len: cantidad de bytes a leer
+  * @retval bool: true si se recibió dato válido, false si no hubo recepción
+  */
+typedef bool (*uart_read_fn)(uint8_t *data, uint16_t len);
+
+/**
+  * @brief  Descriptor de instancia para el módulo Bluetooth (telemetría y comandos).
+  */
+typedef struct {
+    uart_write_fn write; /* Función de transmisión hacia la capa de infraestructura */
+    uart_read_fn  read;  /* Función de recepción desde la capa de infraestructura */
+} Bluetooth_t;
+
+/**
+  * @brief  Inicializa la estructura del módulo Bluetooth y envía aviso de inicio.
+  * @param  bt: puntero a la instancia Bluetooth_t
+  * @param  writeFn: función callback de escritura UART
+  * @param  readFn: función callback de lectura UART
+  * @retval None
+  */
+void Bluetooth_Inicializar(Bluetooth_t *bt, uart_write_fn writeFn, uart_read_fn readFn);
+
+/**
+  * @brief  Transmite una cadena de caracteres terminada en carácter nulo por UART.
+  * @param  bt: puntero a la instancia Bluetooth_t
+  * @param  mensaje: puntero a la cadena de texto o trama de telemetría
+  * @retval None
+  */
+void Bluetooth_Enviar(Bluetooth_t *bt, char *mensaje);
+
+/**
+  * @brief  Intenta leer un byte recibido por Bluetooth sin bloquear la MEF.
+  * @param  bt: puntero a la instancia Bluetooth_t
+  * @retval uint8_t: carácter o código de comando recibido, o 0 si no hay datos
+  */
+uint8_t Bluetooth_Leer(Bluetooth_t *bt);
+
+#endif /* DRIVER_BLUETOOTH_H */

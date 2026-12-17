@@ -1,0 +1,78 @@
+/*
+ * DriverSHT30.h
+ *
+ *  Created on: 25 NOV 2026
+ *      Author: GRUPO 5_2026
+ *      GUZMÁN CARDOSO MELANI
+ *      SANCHEZ LUCIANA NATALÍ
+ *      CAMPBELL SAMUEL
+ *      PALACIOS FRANCO
+ */
+
+#ifndef DRIVER_SHT30_H_
+#define DRIVER_SHT30_H_
+
+#include <stdint.h>
+#include <stdbool.h>
+
+/**
+  * @brief  Tipo de función callback para escritura de comandos en el bus I2C.
+  * @param  addr: dirección I2C del sensor SHT30
+  * @param  data: puntero al buffer de bytes a transmitir
+  * @param  len: cantidad de bytes a transmitir
+  * @retval bool: true si la escritura fue exitosa, false en caso de error
+  */
+typedef bool (*sht_write_fn)(uint8_t addr, uint8_t *data, uint16_t len);
+
+/**
+  * @brief  Tipo de función callback para lectura de datos en el bus I2C.
+  * @param  addr: dirección I2C del sensor SHT30
+  * @param  data: puntero al buffer donde se almacenan los bytes recibidos
+  * @param  len: cantidad de bytes a leer
+  * @retval bool: true si la lectura fue exitosa, false en caso de error
+  */
+typedef bool (*sht_read_fn)(uint8_t addr, uint8_t *data, uint16_t len);
+
+/**
+  * @brief  Tipo de función callback para retardos en milisegundos.
+  * @param  ms: duración del retardo en milisegundos
+  * @retval None
+  */
+typedef void (*sht_delay_fn)(uint32_t ms);
+
+/* Comando de medición única sin estiramiento de reloj (No Clock Stretching), alta repetibilidad */
+#define SHT30_CMD_MSB   0x24U
+#define SHT30_CMD_LSB   0x00U
+
+/**
+  * @brief  Descriptor de instancia para el sensor ambiental SHT30 (I2C1: PB6 SCL, PB7 SDA).
+  */
+typedef struct {
+    int temperatura;      /* Última temperatura medida en °C */
+    int humedad;          /* Última humedad relativa del aire medida en %HR */
+    uint8_t address;      /* Dirección I2C del sensor (ej. 0x44 << 1) */
+
+    sht_write_fn write;   /* Callback de escritura I2C hacia la infraestructura */
+    sht_read_fn  read;    /* Callback de lectura I2C hacia la infraestructura */
+    sht_delay_fn delay;   /* Callback de retardo hacia la infraestructura */
+} SHT30_t;
+
+/**
+  * @brief  Inicializa la estructura SHT30_t y reinicia las variables de medición.
+  * @param  dev: puntero a la instancia SHT30_t
+  * @param  addr: dirección I2C del dispositivo
+  * @param  writeFn: función callback de escritura I2C
+  * @param  readFn: función callback de lectura I2C
+  * @param  delayFn: función callback de retardo
+  * @retval None
+  */
+void SHT30_Inicializar(SHT30_t *dev, uint8_t addr, sht_write_fn writeFn, sht_read_fn readFn, sht_delay_fn delayFn);
+
+/**
+  * @brief  Ejecuta medición SHT30 (comando, espera de conversión, lectura y escala).
+  * @param  dev: puntero a la instancia SHT30_t
+  * @retval bool: true si la adquisición y conversión finalizaron sin error, false si falló
+  */
+bool SHT30_Leer(SHT30_t *dev);
+
+#endif /* DRIVER_SHT30_H_ */

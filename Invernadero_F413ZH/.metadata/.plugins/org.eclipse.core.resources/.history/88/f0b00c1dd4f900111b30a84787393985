@@ -1,0 +1,97 @@
+/*
+ * DriverHumedad.c
+ *
+ *  Created on: 25 NOV 2026
+ *      Author: GRUPO 5_2026
+ *      GUZMÁN CARDOSO MELANI
+ *      SANCHEZ LUCIANA NATALÍ
+ *      CAMPBELL SAMUEL
+ *      PALACIOS FRANCO
+ */
+
+#include "Driver_SensorSuelo.h"
+#include <stddef.h>
+
+/**
+  * @brief  Configura umbrales de calibración seco/mojado y función de lectura ADC.
+  * @param  sensor: puntero a la instancia SensorHumedad_t
+  * @param  seco: lectura ADC en aire/sustrato seco
+  * @param  mojado: lectura ADC en sustrato saturado/mojado
+  * @param  readFn: función callback que retorna el valor del ADC
+  * @retval None
+  */
+void SensorHumedad_Inicializar(SensorHumedad_t *sensor, uint16_t seco, uint16_t mojado, sensor_read_fn readFn)
+{
+  if (sensor == NULL)
+  {
+    return;
+  }
+
+  sensor->val_seco = seco;
+  sensor->val_mojado = mojado;
+  sensor->humedadSuelo = 0;
+  sensor->read = readFn;
+}
+
+/**
+  * @brief  Lee el valor crudo del canal ADC a través de la capa de infraestructura.
+  * @param  sensor: puntero a la instancia SensorHumedad_t
+  * @retval uint16_t: cuenta digital del ADC o 0 ante puntero nulo
+  */
+uint16_t SensorHumedad_LeerValorMedido(SensorHumedad_t *sensor)
+{
+  if (sensor != NULL && sensor->read != NULL)
+  {
+    return sensor->read();
+  }
+
+  return 0;
+}
+
+/**
+  * @brief  Convierte la lectura ADC a porcentaje de humedad (0-100 %) y guarda el resultado.
+  * @param  sensor: puntero a la instancia SensorHumedad_t
+  * @retval uint8_t: humedad relativa del suelo en porcentaje (0 a 100 %)
+  */
+uint8_t SensorHumedad_LeerPorcentaje(SensorHumedad_t *sensor)
+{
+  uint32_t lecturaCruda;
+  uint32_t numerador;
+  uint32_t denominador;
+  uint8_t porcentaje;
+
+  if (sensor == NULL)
+  {
+    return 0;
+  }
+
+  lecturaCruda = (uint32_t)SensorHumedad_LeerValorMedido(sensor);
+
+  /* Acotamiento al rango calibrado (sensor capacitivo: mayor cuenta = más seco) */
+  if (lecturaCruda > (uint32_t)sensor->val_seco)
+  {
+    lecturaCruda = (uint32_t)sensor->val_seco;
+  }
+  if (lecturaCruda < (uint32_t)sensor->val_mojado)
+  {
+    lecturaCruda = (uint32_t)sensor->val_mojado;
+  }
+
+  if (sensor->val_seco <= sensor->val_mojado)
+  {
+    sensor->humedadSuelo = 0;
+    return 0;
+  }
+
+  denominador = (uint32_t)(sensor->val_seco - sensor->val_mojado);
+  numerador = (uint32_t)((uint32_t)sensor->val_seco - lecturaCruda) * 100;
+  porcentaje = (uint8_t)(numerador / denominador);
+
+  if (porcentaje > 100)
+  {
+    porcentaje = 100;
+  }
+
+  sensor->humedadSuelo = porcentaje;
+  return porcentaje;
+}

@@ -1,0 +1,101 @@
+/*
+ * DriverSHT30.c
+ *
+ *  Created on: 25 NOV 2026
+ *      Author: GRUPO 5_2026
+ *      GUZMÁN CARDOSO MELANI
+ *      SANCHEZ LUCIANA NATALÍ
+ *      CAMPBELL SAMUEL
+ *      PALACIOS FRANCO
+ */
+
+
+#include "Driver_SHT30.h"
+#include <stddef.h>
+
+/* Tiempo de espera en ms para completar la conversión interna del SHT30 */
+#define SHT30_TIEMPO_CONVERSION_MS  20
+#define SHT30_BYTES_RESPUESTA       6
+
+/**
+  * @brief  Asocia dirección y callbacks I2C/delay, dejando mediciones iniciales en 0.
+  * @param  dev: puntero a la instancia SHT30_t
+  * @param  addr: dirección I2C del sensor
+  * @param  writeFn: callback de escritura I2C
+  * @param  readFn: callback de lectura I2C
+  * @param  delayFn: callback de retardo
+  * @retval None
+  */
+void SHT30_Inicializar(SHT30_t *dev, uint8_t addr, sht_write_fn writeFn, sht_read_fn readFn, sht_delay_fn delayFn)
+{
+  if (dev == NULL)
+  {
+    return;
+  }
+
+  dev->address = addr;
+  dev->write = writeFn;
+  dev->read = readFn;
+  dev->delay = delayFn;
+  dev->temperatura = 0;
+  dev->humedad = 0;
+}
+
+/**
+  * @brief  Solicita medición al SHT30, lee los 6 bytes de datos y calcula °C y %HR.
+  * @param  dev: puntero a la instancia SHT30_t
+  * @retval bool: true si se completó la lectura I2C, false si hubo error o puntero inválido
+  */
+bool SHT30_Leer(SHT30_t *dev)
+{
+  uint8_t comando[2];
+  uint8_t tramaRx[SHT30_BYTES_RESPUESTA];
+  uint16_t tempCruda;
+  uint16_t humCruda;
+  float tempCalculada;
+  float humCalculada;
+
+  if (dev == NULL || dev->write == NULL || dev->read == NULL || dev->delay == NULL)
+  {
+    return false;
+  }
+
+  /* 1. Enviar comando de medición (alta repetibilidad, sin clock stretching) */
+  comando[0] = SHT30_CMD_MSB;
+  comando[1] = SHT30_CMD_LSB;
+
+  if (dev->write(dev->address, comando, 2) == false)
+  {
+    return false;
+  }
+
+  /* 2. Aguardar tiempo de conversión del sensor */
+  dev->delay(SHT30_TIEMPO_CONVERSION_MS);
+
+  /* 3. Leer 6 bytes: [T_MSB, T_LSB, CRC_T, RH_MSB, RH_LSB, CRC_RH] */
+  if (dev->read(dev->address, tramaRx, SHT30_BYTES_RESPUESTA) == false)
+  {
+    return false;
+  }
+
+  /* 4. Reconstruir palabras de 16 bits y aplicar ecuaciones del datasheet SHT3x */
+  tempCruda = (uint16_t)(((uint16_t)tramaRx[0] << 8) | (uint16_t)tramaRx[1]);
+  humCruda  = (uint16_t)(((uint16_t)tramaRx[3] << 8) | (uint16_t)tramaRx[4]);
+
+  tempCalculada = -45.0 + (175.0 * ((float)tempCruda / 65535.0));
+  humCalculada  = 100.0 * ((float)humCruda / 65535.0f);
+
+  if (humCalculada < 0.0)
+  {
+    humCalculada = 0.0;
+  }
+  else if (humCalculada > 100.0)
+  {
+    humCalculada = 100.0;
+  }
+
+  dev->temperatura = (int)(tempCalculada + ((tempCalculada >= 0.0) ? 0.5 : -0.5));
+  dev->humedad     = (int)(humCalculada + 0.5);
+
+  return true;
+}
